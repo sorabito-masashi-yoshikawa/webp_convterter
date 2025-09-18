@@ -1,0 +1,12 @@
+# linkerの指定のみ残す
+[target.wasm32-unknown-emscripten]
+linker = "emcc"
+
+# ビルドプロセスで使われる環境変数を定義する
+[env]
+# Cコンパイラ（libwebp-sysのビルド用）に渡すフラグ
+# 最適化(-O3)もここに入れると確実
+CFLAGS = { value = "-fPIC -O3", force = true }
+
+# Emscriptenリンカに直接渡すフラグ
+EMCC_CFLAGS = { value = "-s SIDE_MODULE=1 -s MODULARIZE=1 -s ENVIRONMENT=web,worker -s EXPORT_ES6=1", force = true }

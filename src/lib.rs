@@ -35,7 +35,7 @@ pub fn encode(image_data: &[u8], options: &WasmWebpOptions) -> Result<Vec<u8>, J
 
     // 2. ★★★【重要】デコードした `image` オブジェクトをエンコード関数に渡す ★★★
     //    `webp.rs` の `encode_webp` 関数は `&image::DynamicImage` を引数に取るように修正が必要
-    let encoded_data: Vec<u8> = webp::encode_webp(image_data, options)
+    let encoded_data: Vec<u8> = webp::encode_webp(&image, options)
         .map_err(|e| JsValue::from_str(&format!("WebP encoding failed: {:?}", e)))?;
 
     log(&format!(

@@ -4,16 +4,21 @@ version = "0.1.0"
 edition = "2024"
 description = "A Wasm library to encode various image formats to WebP."
 license = "MIT"
-repository = "https://github.com/sorabito-masashi-yoshikawa/webp-converter-wasm" # あなたのリポジトリURLに書き換えてください
+repository = "https://github.com/sorabito-masashi-yoshikawa/webp-converter"
 keywords = ["webp", "wasm", "image", "converter"]
 categories = ["wasm", "image-processing"]
 
 [lib]
 crate-type = ["cdylib"]
+name = "webp_converter"
 
 [dependencies]
 console_error_panic_hook = { version = "0.1", optional = true }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
+image = { version = "0.25", default-features = false, features = [
+  "png",
+  "jpeg",
+  "gif",
+] }
 wasm-bindgen = "0.2.103"
 libwebp-sys = { version = "0.13.3" }
 

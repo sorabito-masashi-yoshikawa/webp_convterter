@@ -1,6 +1,0 @@
-[target.wasm32-unknown-emscripten]
-linker = "emcc"
-rustflags = ["-C", "link-arg=-sSIDE_MODULE=1", "-C", "link-arg=-O3"]
-
-[env]
-CFLAGS = "-fPIC"

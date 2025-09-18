@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "build:wasm": "cargo build --target wasm32-unknown-emscripten --release && cp target/wasm32-unknown-emscripten/release/deps/libwasm_webp_converter.* public/wasm/",
+    "start": "vite",
+    "build": "npm run build:wasm && vite build"
+  },
+  "devDependencies": {
+    "vite": "^7.1.6"
+  }
+}
