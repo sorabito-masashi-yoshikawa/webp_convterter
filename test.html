@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebP Converter Test</title>
+  </head>
+  <body>
+    <h1>WebP Converter Test</h1>
+    <input type="file" id="fileInput" accept="image/*" />
+    <br /><br />
+    <div>
+      <label
+        >Quality: <input type="range" id="quality" min="1" max="100" value="80"
+      /></label>
+      <span id="qualityValue">80</span>
+    </div>
+    <div>
+      <label><input type="checkbox" id="lossless" /> Lossless</label>
+    </div>
+    <br />
+    <button id="convertBtn" disabled>Convert to WebP</button>
+    <br /><br />
+    <div id="result"></div>
+
+    <script type="module">
+      import { init, encodeWebP } from "./dist/webp_converter.js";
+
+      let isInitialized = false;
+
+      const fileInput = document.getElementById("fileInput");
+      const qualitySlider = document.getElementById("quality");
+      const qualityValue = document.getElementById("qualityValue");
+      const losslessCheckbox = document.getElementById("lossless");
+      const convertBtn = document.getElementById("convertBtn");
+      const result = document.getElementById("result");
+
+      qualitySlider.addEventListener("input", () => {
+        qualityValue.textContent = qualitySlider.value;
+      });
+
+      fileInput.addEventListener("change", () => {
+        convertBtn.disabled = !fileInput.files.length;
+      });
+
+      convertBtn.addEventListener("click", async () => {
+        if (!fileInput.files.length) return;
+
+        try {
+          if (!isInitialized) {
+            result.innerHTML = "<p>Initializing WebAssembly module...</p>";
+            await init();
+            isInitialized = true;
+          }
+
+          const file = fileInput.files[0];
+          const arrayBuffer = await file.arrayBuffer();
+          const imageData = new Uint8Array(arrayBuffer);
+
+          result.innerHTML = "<p>Converting to WebP...</p>";
+
+          const options = {
+            quality: parseFloat(qualitySlider.value),
+            lossless: losslessCheckbox.checked,
+            method: 4,
+            autofilter: true,
+          };
+
+          const webpData = await encodeWebP(imageData, options);
+
+          const blob = new Blob([webpData], { type: "image/webp" });
+          const url = URL.createObjectURL(blob);
+
+          result.innerHTML = `
+                    <p>Conversion successful!</p>
+                    <p>Original size: ${imageData.length} bytes</p>
+                    <p>WebP size: ${webpData.length} bytes</p>
+                    <p>Compression ratio: ${(
+                      (webpData.length / imageData.length) *
+                      100
+                    ).toFixed(1)}%</p>
+                    <img src="${url}" style="max-width: 300px; max-height: 300px;">
+                    <br>
+                    <a href="${url}" download="converted.webp">Download WebP</a>
+                `;
+        } catch (error) {
+          result.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+          console.error(error);
+        }
+      });
+    </script>
+  </body>
+</html>

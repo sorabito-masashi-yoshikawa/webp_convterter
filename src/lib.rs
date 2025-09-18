@@ -1,31 +1,52 @@
 mod webp;
-use wasm_bindgen::prelude::*;
 
-// 修正前と同じく、`webp.rs` からWasm公開用のオプション構造体をインポート
-use crate::webp::WasmWebpOptions;
+use std::ffi::CString;
+use std::os::raw::{c_char, c_int};
+use std::slice;
 
-// console.log のための extern ブロック (変更なし)
-#[wasm_bindgen]
-extern "C" {
-    #[wasm_bindgen(js_namespace = console)]
-    fn log(s: &str);
+unsafe extern "C" {
+    fn emscripten_console_log(ptr: *const c_char);
 }
 
-// パニックフックの設定 (変更なし)
-#[cfg(feature = "console_error_panic_hook")]
-#[wasm_bindgen(start)]
-pub fn set_panic_hook() {
-    console_error_panic_hook::set_once();
+fn log(message: &str) {
+    let c_message = CString::new(message).unwrap();
+    unsafe {
+        emscripten_console_log(c_message.as_ptr());
+    }
 }
 
-#[wasm_bindgen]
-// `WasmWebpOptions` を参照で受け取るように修正 (&)
-pub fn encode(image_data: &[u8], options: &WasmWebpOptions) -> Result<Vec<u8>, JsValue> {
+#[repr(C)]
+pub struct CWebpOptions {
+    pub quality: f32,
+    pub lossless: c_int,
+    pub method: c_int,
+    pub autofilter: c_int,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn encode(
+    image_data_ptr: *const u8,
+    image_data_len: usize,
+    options: *const CWebpOptions,
+    output_len: *mut usize,
+) -> *mut u8 {
     log("Wasm: Encoding process started.");
 
-    // 1. 画像データをデコードする
-    let image = image::load_from_memory(image_data)
-        .map_err(|e| JsValue::from_str(&format!("Image decoding failed: {}", e)))?;
+    if image_data_ptr.is_null() || options.is_null() || output_len.is_null() {
+        log("Error: Null pointer passed to encode function");
+        return std::ptr::null_mut();
+    }
+
+    let image_data = unsafe { slice::from_raw_parts(image_data_ptr, image_data_len) };
+    let options = unsafe { &*options };
+
+    let image = match image::load_from_memory(image_data) {
+        Ok(img) => img,
+        Err(e) => {
+            log(&format!("Image decoding failed: {}", e));
+            return std::ptr::null_mut();
+        }
+    };
 
     log(&format!(
         "Wasm: Image decoded successfully. Dimensions: {}x{}",
@@ -33,17 +54,39 @@ pub fn encode(image_data: &[u8], options: &WasmWebpOptions) -> Result<Vec<u8>, J
         image.height()
     ));
 
-    // 2. ★★★【重要】デコードした `image` オブジェクトをエンコード関数に渡す ★★★
-    //    `webp.rs` の `encode_webp` 関数は `&image::DynamicImage` を引数に取るように修正が必要
-    let encoded_data: Vec<u8> = webp::encode_webp(&image, options)
-        .map_err(|e| JsValue::from_str(&format!("WebP encoding failed: {:?}", e)))?;
+    let webp_options = webp::WebpOptions {
+        quality: options.quality,
+        lossless: options.lossless != 0,
+        method: options.method as u8,
+        autofilter: options.autofilter != 0,
+    };
+
+    let encoded_data = match webp::encode_webp(&image, &webp_options) {
+        Ok(data) => data,
+        Err(e) => {
+            log(&format!("WebP encoding failed: {:?}", e));
+            return std::ptr::null_mut();
+        }
+    };
 
     log(&format!(
         "Wasm: Encoded to WebP. Final size: {} bytes",
-        encoded_data.len() // 修正: 正しい変数 `encoded_data` を使う
+        encoded_data.len()
     ));
 
-    // 3. 結果を返す
-    //    `encoded_data` は既に `Vec<u8>` なので、`.to_vec()` は不要
-    Ok(encoded_data)
+    unsafe {
+        *output_len = encoded_data.len();
+    }
+
+    let boxed_data = encoded_data.into_boxed_slice();
+    Box::into_raw(boxed_data) as *mut u8
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn free_buffer(ptr: *mut u8, len: usize) {
+    if !ptr.is_null() {
+        unsafe {
+            let _ = Box::from_raw(slice::from_raw_parts_mut(ptr, len));
+        }
+    }
 }
